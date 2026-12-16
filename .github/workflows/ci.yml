@@ -1,0 +1,51 @@
+name: CI
+on: [push, pull_request]
+
+env:
+  TEMPORAL_CLI_VERSION: "1.5.1"
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Temporal CLI (dev server for workflow tests)
+        run: |
+          curl -sSfL -o /tmp/t.tgz "https://github.com/temporalio/cli/releases/download/v${TEMPORAL_CLI_VERSION}/temporal_cli_${TEMPORAL_CLI_VERSION}_linux_amd64.tar.gz"
+          tar -xzf /tmp/t.tgz -C /usr/local/bin temporal
+          temporal --version
+      - run: pip install -e ".[dev]"
+      - run: ruff check . && ruff format --check .
+      - name: Tests (workflow tests required, not skipped)
+        run: ARBITER_REQUIRE_TEMPORAL=1 pytest -q
+      - run: python scripts/run_eval.py
+      - run: git diff --exit-code results/eval.json
+      - name: Demo smoke test (scripted models)
+        run: python scripts/demo.py
+
+  rust-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Rust checks
+        working-directory: gate-rs
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+      - name: Temporal CLI
+        run: |
+          curl -sSfL -o /tmp/t.tgz "https://github.com/temporalio/cli/releases/download/v${TEMPORAL_CLI_VERSION}/temporal_cli_${TEMPORAL_CLI_VERSION}_linux_amd64.tar.gz"
+          tar -xzf /tmp/t.tgz -C /usr/local/bin temporal
+      - run: pip install ./gate-rs -e ".[dev]"
+      - name: Full suite on the Rust engine, parity required
+        run: ARBITER_GATE=rust ARBITER_REQUIRE_NATIVE=1 ARBITER_REQUIRE_TEMPORAL=1 pytest -q

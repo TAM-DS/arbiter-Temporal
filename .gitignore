@@ -1,0 +1,11 @@
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+arbiter.toml
+*.jsonl
+!eval/*.jsonl
+.venv/
+gate-rs/target/
+.arbiter/
+tests/histories/.scratch-ledger.jsonl

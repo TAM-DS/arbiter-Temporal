@@ -1,0 +1,47 @@
+# Copy to arbiter.toml. Every section is optional: with no file at all, Arbiter runs the
+# two loopback tiers against Ollama on this machine and keeps everything else with the
+# host agent, at $0.
+
+# --- Tiers -------------------------------------------------------------------------
+# A tier is a Temporal task queue. The control plane names the queue; workers decide
+# what serves it. A tier with no endpoint is disabled, and work planned for it stays
+# with the host agent.
+
+[tiers.local-ollama]          # loopback only; cannot be changed
+model = "qwen2.5-coder:7b"
+endpoint = "http://localhost:11434"
+max_concurrent = 1            # one generation at a time on a laptop GPU
+
+[tiers.local-ollama-14b]      # loopback only; the escalation step
+model = "qwen2.5-coder:14b"
+endpoint = "http://localhost:11434"
+
+# [tiers.enterprise-vpc]      # private network only (RFC 1918 / ULA, checked after DNS)
+# driver = "openai"           # any /v1/chat/completions server: vLLM, TGI, LiteLLM...
+# model = "qwen2.5-coder-32b-instruct"
+# endpoint = "http://10.20.0.7:8000"
+# max_concurrent = 8
+
+# [tiers.frontier-approved]   # HTTPS to allow-listed hosts only; can bill someone
+# driver = "openai"
+# model = "your-approved-model"
+# endpoint = "https://llm-gateway.corp.example"
+# allowed_hosts = ["llm-gateway.corp.example"]
+# api_key_env = "LLM_GATEWAY_KEY"   # read from the worker's environment, never stored
+
+# --- Human approval ----------------------------------------------------------------
+[approval]
+reviewers = []                # e.g. ["security-lead", "appsec-oncall"]; empty = anyone but the requester
+timeout_hours = 24            # then fail closed: the host agent keeps the work
+
+# --- Temporal ----------------------------------------------------------------------
+[temporal]
+address = "localhost:7233"    # or TEMPORAL_ADDRESS; Temporal Cloud: also TEMPORAL_API_KEY
+namespace = "default"         # or TEMPORAL_NAMESPACE
+
+# --- Savings (unchanged from v1) ---------------------------------------------------
+# Fill in your frontier model's CURRENT published rates. No defaults on purpose.
+[frontier]
+model = "your-frontier-model"
+input_per_mtok = 0.0
+output_per_mtok = 0.0

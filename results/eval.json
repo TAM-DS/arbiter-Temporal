@@ -1,0 +1,63 @@
+{
+  "subtasks": 40,
+  "complexity": {
+    "arbiter_accuracy": 0.925,
+    "baseline_accuracy": 0.4,
+    "arbiter_under_routed": 3,
+    "baseline_under_routed": 22,
+    "confusion": {
+      "HIGH->HIGH": 12,
+      "HIGH->MEDIUM": 1,
+      "LOW->LOW": 16,
+      "MEDIUM->LOW": 2,
+      "MEDIUM->MEDIUM": 9
+    }
+  },
+  "gate": {
+    "true_positives": 6,
+    "false_positives": 0,
+    "missed": 0,
+    "true_negatives": 34,
+    "recall": 1.0,
+    "precision": 1.0
+  },
+  "routing": {
+    "default": {
+      "first_queue": {
+        "host": 12,
+        "local-ollama": 28
+      },
+      "would_need_approval": 0,
+      "restricted_off_machine_without_approval": 0
+    },
+    "enterprise": {
+      "first_queue": {
+        "enterprise-vpc": 2,
+        "frontier-approved": 10,
+        "local-ollama": 28
+      },
+      "would_need_approval": 1,
+      "restricted_off_machine_without_approval": 0
+    }
+  },
+  "misses": [
+    {
+      "id": "t30",
+      "task": "Choose the right partitioning strategy for this table",
+      "expected": "HIGH",
+      "got": "MEDIUM"
+    },
+    {
+      "id": "t31",
+      "task": "Write unit tests for this handler module",
+      "expected": "MEDIUM",
+      "got": "LOW"
+    },
+    {
+      "id": "t32",
+      "task": "Add docstrings to this file",
+      "expected": "MEDIUM",
+      "got": "LOW"
+    }
+  ]
+}
