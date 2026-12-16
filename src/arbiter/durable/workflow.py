@@ -9,6 +9,7 @@
                no worker polling   → schedule-to-start timeout, next queue
                ValidationFailed    → next queue, with the AST error in the prompt
                OutputSensitive     → stop: host
+               OverBudget          → stop: host (a bigger model would be slower still)
            all failed ─▶ host
                     ▼
            record_receipt (idempotent, hash-chained)
@@ -31,6 +32,7 @@ from temporalio.exceptions import TimeoutError as ActivityTimeout
 with workflow.unsafe.imports_passed_through():
     from .models import (
         OUTPUT_SENSITIVE,
+        OVER_BUDGET,
         REVIEW_ACTIONS,
         REVIEW_SIGNAL,
         STATUS_QUERY,
@@ -74,9 +76,15 @@ TRANSPORT_RETRY = RetryPolicy(
     backoff_coefficient=2.0,
     maximum_interval=timedelta(seconds=30),
     maximum_attempts=3,
-    non_retryable_error_types=[VALIDATION_FAILED, OUTPUT_SENSITIVE],
+    non_retryable_error_types=[VALIDATION_FAILED, OUTPUT_SENSITIVE, OVER_BUDGET],
 )
 CONTROL_RETRY = RetryPolicy(maximum_attempts=5)
+# Non-retryable tier failures and the attempt outcome each one records.
+_STOP_OR_ESCALATE = {
+    VALIDATION_FAILED: "validation_failed",  # escalate, with the error in the next prompt
+    OUTPUT_SENSITIVE: "output_sensitive",  # stop: host
+    OVER_BUDGET: "over_budget",  # stop: host; a bigger model would be slower still
+}
 
 
 @workflow.defn(name=WORKFLOW_NAME)
@@ -282,24 +290,26 @@ class RouteSubtaskWorkflow:
                 )
             except ActivityError as err:
                 cause = err.cause
-                if isinstance(cause, ApplicationError) and cause.type in (
-                    VALIDATION_FAILED,
-                    OUTPUT_SENSITIVE,
-                ):
+                if isinstance(cause, ApplicationError) and cause.type in _STOP_OR_ESCALATE:
                     d = cause.details[0] if cause.details else {}
-                    failed = cause.type == VALIDATION_FAILED
+                    outcome = _STOP_OR_ESCALATE[cause.type]
                     self._attempts.append(
                         Attempt(
                             queue=queue,
-                            outcome="validation_failed" if failed else "output_sensitive",
+                            outcome=outcome,
                             model=d.get("model"),
                             check=d.get("check"),
                             detail=d.get("detail"),
                             repaired=hint is not None,
                         )
                     )
-                    if not failed:
+                    if outcome == "output_sensitive":
                         return None, f"{queue} output contains sensitive content: keep with host"
+                    if outcome == "over_budget":
+                        return None, (
+                            f"{queue} was still generating when its time budget ran out: "
+                            "too large for the local tiers, keep with host"
+                        )
                     hint = f"{d.get('check')}: {d.get('detail')}"
                     continue
                 no_worker = (

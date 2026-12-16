@@ -79,7 +79,7 @@ class Scripted:
     def __init__(self, model: str, replies: dict[str, str]):
         self.model, self.replies = model, replies
 
-    def generate(self, prompt: str, on_progress=None) -> Generation:
+    def generate(self, prompt: str, on_progress=None, budget_s=None) -> Generation:
         if on_progress:
             on_progress(1)
         time.sleep(0.3)
@@ -95,8 +95,8 @@ class DropLastFunction:
     def __init__(self, inner):
         self.inner, self.model = inner, inner.model
 
-    def generate(self, prompt: str, on_progress=None) -> Generation:
-        g = self.inner.generate(prompt, on_progress)
+    def generate(self, prompt: str, on_progress=None, budget_s=None) -> Generation:
+        g = self.inner.generate(prompt, on_progress, budget_s)
         if "docstring" in prompt.lower() and "previous attempt" not in prompt:
             cut = g.text.rfind("\ndef ")
             if cut > 0:

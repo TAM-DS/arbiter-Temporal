@@ -39,7 +39,7 @@ from arbiter.durable.client import (
 from arbiter.durable.models import Review, RouteResult
 from arbiter.durable.worker import control_worker, tier_worker
 from arbiter.durable.workflow import RouteSubtaskWorkflow
-from arbiter.executor import ExecutorUnavailable
+from arbiter.executor import ExecutorUnavailable, GenerationOverBudget
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -190,6 +190,21 @@ async def test_transport_failure_is_retried_by_temporal_not_escalated(temporal_e
     assert r.decision == "local" and r.tier == LOCAL
     assert len(flaky.prompts) == 2  # RetryPolicy, same queue
     assert big.prompts == []
+
+
+async def test_over_budget_generation_is_not_retried_or_escalated(temporal_env, ledger):
+    # Live run 2, t32: a 14B docstring pass over a ~5,000-token file ran past its
+    # start-to-close timeout, and the RetryPolicy re-ran it. Now the activity stops at its
+    # own budget and fails non-retryably; a bigger model would only be slower.
+    slow = ScriptedExecutor([GenerationOverBudget("still generating after 165s")])
+    big = ScriptedExecutor([GOOD_TESTS], model="scripted:14b")
+    async with plane(temporal_env, ledger, {LOCAL: slow, LOCAL_14B: big}) as client:
+        r = await route(client, "Write pytest unit tests for add()", kind="unit_tests")
+    assert r.decision == "host" and "time budget" in r.reason
+    assert [(a.queue, a.outcome, a.check) for a in r.attempts] == [
+        (LOCAL, "over_budget", "time_budget")
+    ]
+    assert len(slow.prompts) == 1 and big.prompts == []
 
 
 async def test_missing_worker_pool_times_out_and_falls_through(temporal_env, ledger):

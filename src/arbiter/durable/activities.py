@@ -15,6 +15,10 @@ Tier activities run on a tier's own queue, one worker pool per tier:
         so the *workflow* escalates instead, with the error appended to the prompt.
       - ``ApplicationError(type=OutputSensitive, non_retryable)``: the output repeats a
         secret or personal data. Never retried, never escalated: back to the host.
+      - ``ApplicationError(type=GenerationOverBudget, non_retryable)``: the model was still
+        generating when the activity's time budget (its start-to-close timeout less a
+        margin) ran out. Found in live run 2: letting Temporal time the activity out
+        instead made the RetryPolicy re-run a 7-minute generation three times.
 """
 
 from __future__ import annotations
@@ -27,7 +31,7 @@ from temporalio.exceptions import ApplicationError
 from .. import gate
 from ..classify import classify
 from ..config import TIER_QUEUES, Settings, TierSpec
-from ..executor import Executor, OllamaExecutor, OpenAICompatExecutor
+from ..executor import Executor, GenerationOverBudget, OllamaExecutor, OpenAICompatExecutor
 from ..ledger import Ledger, sha256_text
 from ..policy import plan_route
 from ..router import build_prompt
@@ -35,6 +39,7 @@ from ..savings import Rates, estimate_tokens, frontier_cost, handoff_tokens, net
 from ..validate import validate
 from .models import (
     OUTPUT_SENSITIVE,
+    OVER_BUDGET,
     VALIDATION_FAILED,
     AssessInput,
     Assessment,
@@ -199,7 +204,19 @@ class TierActivities:
         def beat(chunks: int) -> None:
             activity.heartbeat(chunks)
 
-        gen = self.executor.generate(prompt, on_progress=beat)
+        # Stop generating before Temporal's start-to-close timeout fires: a timeout is
+        # retried by the RetryPolicy, an over-budget generation must not be.
+        timeout = activity.info().start_to_close_timeout
+        budget = max(timeout.total_seconds() - 15, 5) if timeout else None
+        try:
+            gen = self.executor.generate(prompt, on_progress=beat, budget_s=budget)
+        except GenerationOverBudget as exc:
+            raise ApplicationError(
+                str(exc),
+                {"check": "time_budget", "detail": str(exc), "model": self.executor.model},
+                type=OVER_BUDGET,
+                non_retryable=True,
+            ) from exc
         check = validate(inp.kind, gen.text, inp.payload)
         if not check.ok:
             raise ApplicationError(

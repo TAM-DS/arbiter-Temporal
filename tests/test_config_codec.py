@@ -113,3 +113,27 @@ def test_concurrent_appends_keep_one_chain(ledger: Ledger):
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(lambda i: ledger.append({"decision": "local", "i": i}), range(64)))
     assert len(ledger.entries()) == 64 and ledger.verify() == (True, "ok")
+
+
+def test_ollama_executor_stops_at_its_budget(monkeypatch):
+    """A stream that keeps going past budget_s raises GenerationOverBudget."""
+    import io
+    import json as _json
+
+    import arbiter.executor as ex
+
+    lines = [_json.dumps({"response": "x", "done": False}).encode() + b"\n"] * 50
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return iter(lines)
+
+        def __exit__(self, *a):
+            return False
+
+    clock = iter(range(0, 1000, 10))
+    monkeypatch.setattr(ex, "_open", lambda req, timeout: Resp())
+    monkeypatch.setattr(ex.time, "monotonic", lambda: next(clock))
+    e = ex.OllamaExecutor()
+    with pytest.raises(ex.GenerationOverBudget, match="still generating after 30s"):
+        e.generate("p", budget_s=30)

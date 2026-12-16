@@ -13,10 +13,11 @@ WORKFLOW_NAME = "RouteSubtask"
 REVIEW_SIGNAL = "review"
 STATUS_QUERY = "status"
 
-# ApplicationError types raised by tier activities. Both are non-retryable: retrying
+# ApplicationError types raised by tier activities. All are non-retryable: retrying
 # the same prompt on the same model at temperature 0 would fail the same way.
 VALIDATION_FAILED = "ValidationFailed"
 OUTPUT_SENSITIVE = "OutputSensitive"
+OVER_BUDGET = "GenerationOverBudget"
 
 REVIEW_ACTIONS = ("approve", "redact", "deny")
 
@@ -96,7 +97,8 @@ class Review:
 @dataclass
 class Attempt:
     queue: str
-    outcome: str  # passed | validation_failed | output_sensitive | unavailable | no_worker
+    # passed | validation_failed | output_sensitive | over_budget | unavailable | no_worker
+    outcome: str
     model: str | None = None
     check: str | None = None
     detail: str | None = None

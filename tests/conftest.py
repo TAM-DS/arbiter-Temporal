@@ -23,7 +23,7 @@ class FakeExecutor:
     model: str = "fake-local:7b"
     calls: int = 0
 
-    def generate(self, prompt: str, on_progress=None) -> Generation:
+    def generate(self, prompt: str, on_progress=None, budget_s=None) -> Generation:
         self.calls += 1
         if self.fail:
             raise ExecutorUnavailable("local model unavailable: connection refused")
@@ -42,7 +42,7 @@ class ScriptedExecutor:
     model: str = "scripted:7b"
     prompts: list[str] = field(default_factory=list)
 
-    def generate(self, prompt: str, on_progress=None) -> Generation:
+    def generate(self, prompt: str, on_progress=None, budget_s=None) -> Generation:
         self.prompts.append(prompt)
         if on_progress:
             on_progress(1)

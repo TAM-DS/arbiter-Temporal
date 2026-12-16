@@ -11,6 +11,10 @@ misconfigured URL cannot move a payload to a place its tier does not allow:
 Executors stream. Each chunk calls ``on_progress``, which the Temporal activity turns
 into a heartbeat: if a GPU worker dies mid-generation, Temporal notices within the
 heartbeat timeout instead of waiting out the whole start-to-close timeout.
+
+They also take a ``budget_s``: if the model is still generating when it runs out, they
+stop and raise ``GenerationOverBudget``. Unlike a dropped connection, that is not worth
+retrying: the same prompt on the same model at temperature 0 takes as long again.
 """
 
 from __future__ import annotations
@@ -42,6 +46,17 @@ class ExecutorUnavailable(RuntimeError):
     """The model could not be reached or did not answer in time. Safe to retry."""
 
 
+class GenerationOverBudget(RuntimeError):
+    """The model was still generating when its time budget ran out. Not safe to retry."""
+
+
+def _check_budget(start: float, budget_s: float | None, chunks: int) -> None:
+    if budget_s is not None and time.monotonic() - start > budget_s:
+        raise GenerationOverBudget(
+            f"still generating after {budget_s:.0f}s ({chunks} chunks streamed)"
+        )
+
+
 @dataclass
 class Generation:
     text: str
@@ -53,7 +68,9 @@ class Generation:
 class Executor(Protocol):
     model: str
 
-    def generate(self, prompt: str, on_progress: Progress | None = None) -> Generation: ...
+    def generate(
+        self, prompt: str, on_progress: Progress | None = None, budget_s: float | None = None
+    ) -> Generation: ...
 
 
 def _is_loopback(host_url: str) -> bool:
@@ -131,7 +148,9 @@ class OllamaExecutor:
         self.timeout = timeout
         self.num_ctx = num_ctx
 
-    def generate(self, prompt: str, on_progress: Progress | None = None) -> Generation:
+    def generate(
+        self, prompt: str, on_progress: Progress | None = None, budget_s: float | None = None
+    ) -> Generation:
         body = json.dumps(
             {
                 "model": self.model,
@@ -163,6 +182,7 @@ class OllamaExecutor:
                     if data.get("done"):
                         eval_count = data.get("eval_count")
                         break
+                    _check_budget(start, budget_s, len(parts))
         except (TimeoutError, OSError) as exc:
             raise ExecutorUnavailable(f"model stream interrupted: {exc}") from exc
         return Generation(
@@ -196,7 +216,9 @@ class OpenAICompatExecutor:
         self.timeout = timeout
         self.api_key_env = api_key_env
 
-    def generate(self, prompt: str, on_progress: Progress | None = None) -> Generation:
+    def generate(
+        self, prompt: str, on_progress: Progress | None = None, budget_s: float | None = None
+    ) -> Generation:
         headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
         if self.api_key_env:
             key = os.environ.get(self.api_key_env)
@@ -233,6 +255,7 @@ class OpenAICompatExecutor:
                     usage = event.get("usage") or usage
                     if on_progress:
                         on_progress(len(parts))
+                    _check_budget(start, budget_s, len(parts))
         except (TimeoutError, OSError) as exc:
             raise ExecutorUnavailable(f"model stream interrupted: {exc}") from exc
         return Generation(
