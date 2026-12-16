@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 
 from temporalio.client import Client
 from temporalio.worker import Worker
@@ -21,6 +22,13 @@ from ..ledger import Ledger
 from ..savings import Rates
 from .activities import ControlActivities, TierActivities, build_executor
 from .workflow import RouteSubtaskWorkflow
+
+# After a control worker dies, its in-flight workflows wait on that worker's sticky queue
+# for this long before any other worker may take them. The SDK default is 10 s. A route's
+# history is a few dozen events, so a fresh worker replays it in milliseconds: a cache
+# miss costs nothing, a long wait on a dead worker costs the whole route.
+# tests/test_durability.py measures the effect: recovery from SIGKILL drops ~15 s -> ~8 s.
+STICKY_TIMEOUT = timedelta(seconds=3)
 
 
 def control_worker(
@@ -33,6 +41,7 @@ def control_worker(
         workflows=[RouteSubtaskWorkflow],
         activities=[acts.assess, acts.record_receipt],
         activity_executor=ThreadPoolExecutor(max_workers=16),
+        sticky_queue_schedule_to_start_timeout=STICKY_TIMEOUT,
     )
 
 

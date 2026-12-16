@@ -16,14 +16,14 @@ python scripts/demo.py     # starts its own Temporal server; no Ollama needed; ~
 
 | | v1: Arbiter-MCP | v2: Arbiter-Temporal |
 | --- | --- | --- |
-| Execution | One function call in one process | Temporal workflow; survives process, worker and laptop restarts |
+| Execution | One function call in one process | Temporal workflow; survives worker process crashes (SIGKILL-tested in CI, ~8 s recovery) |
 | Where models run | Hard-coded: Ollama on localhost | Task queues: `local-ollama`, `local-ollama-14b`, `enterprise-vpc`, `frontier-approved` |
 | Bad model output | Back to the host agent | 7B fails AST check -> 14B retries **with the error in the prompt** -> then host |
 | Model unreachable | Back to the host agent | Temporal `RetryPolicy` with backoff; no worker polling -> schedule-to-start timeout -> next tier |
 | Secrets on a remote-bound task | n/a (no remote tier) | Workflow **parks** on a Temporal Signal until a named reviewer approves, redacts or denies; fails closed on timeout |
 | Audit trail | Hash-chained ledger | Ledger **plus** Temporal history, linked by workflow ID; history encrypted client-side |
 | MCP tools | 3 | 4 (`route_status` added); still no tool can approve anything |
-| Tests | 80 Python + 5 Rust; MCP stdio run by hand | 153 Python + 5 Rust, incl. real-server workflow tests, golden-history replay and MCP stdio end-to-end |
+| Tests | 80 Python + 5 Rust; MCP stdio run by hand | 155 Python + 5 Rust, incl. real-server workflow tests, chaos (SIGKILL) tests, golden-history replay and MCP stdio end-to-end |
 
 ## Architecture
 
@@ -154,7 +154,22 @@ Ledger: receipts 5, routed_local 3, routed_enterprise 2, escalated_after_validat
 
 Scripted means the model replies are fixed so the run is deterministic and needs no GPU. Everything else in the demo is real: the Temporal server, queues, retry policies, timeouts, signals, codec and ledger.
 
-## Audit and data protection
+## Failure behaviour, measured
+
+Durable execution is a claim until something is killed. [`tests/test_durability.py`](tests/test_durability.py) does the killing on a real Temporal server, in CI, on every push:
+
+| Fault injected | What happens | Measured |
+| --- | --- | --- |
+| `SIGKILL` the whole worker process (control plane **and** model tier) mid-generation | Missed heartbeats -> Temporal times out attempt 1 -> retries on a fresh pool; a fresh control worker rebuilds workflow state by replaying history. Same route, same tier, one receipt, ledger chain intact | **~8 s** from kill to result |
+| Every worker stopped while a route waits for approval; reviewer approves with **no worker running** | The signal is stored in history; fresh workers pick it up and finish the route; queries work on the new worker | No lost approvals |
+| Model pool for a tier never comes up | Schedule-to-start timeout -> next tier on the ladder | `test_missing_worker_pool_times_out_and_falls_through` |
+| Model endpoint refuses connections | `RetryPolicy` with backoff on the same tier, not escalated | `test_transport_failure_is_retried_by_temporal_not_escalated` |
+| Model streams forever | Activity stops at its own budget, non-retryable, goes to host once (no retry storm) | Live run: 405 s budget, 1 attempt |
+
+The chaos test found a real tuning problem: recovery first took **~15 s**, 10 s of it with the workflow parked on the *dead* control worker's sticky queue (the SDK default). A route's history is a few dozen events and replays in milliseconds, so a cache miss is free and waiting on a dead worker is not: the sticky timeout is now 3 s (`STICKY_TIMEOUT` in `durable/worker.py`), and recovery is ~8 s = 2 s heartbeat timeout + 2 s retry backoff + 3 s sticky timeout. The test asserts that budget, so a regression fails CI.
+
+**Latency, including the tail** (live run on an M5, 28 routed subtasks): p50 **2.4 s** and p95 **13.7 s** for the 23 that passed on the 7B; one whole-file docstring task (t32) took **422 s** before its time budget sent it to the host. Budgets cap the worst case per tier (7B 165 s, 14B 405 s); the fix for that tail is routing by payload size, before generation starts (roadmap).
+
 
 **Two records, linked.** Temporal history is an ordered, timestamped, replayable record of every decision, attempt, signal and timeout. The ledger is a compact, hash-chained, tamper-evident receipt per route, keyed by `workflow_id`/`run_id`. Either can be checked against the other.
 
@@ -205,7 +220,7 @@ v1's live-run findings (qwen2.5-coder:7b on a MacBook Air M5: ~2 s median, 23/28
 | Output gate stopped a repeated secret or PII | 2 (AWS key, SSN), never retried |
 | 7B failed validation, escalated to 14B with the specific error | 3 |
 | Fixed by the 14B | **0/3** |
-| Median seconds per routed subtask | 4.2 |
+| Median seconds per routed subtask | 4.2 (p95 of passes 13.7 s; worst case 422 s, t32) |
 | Receipt chain verified after the run | yes |
 
 Why the 14B fixed none of them, read from the records:
@@ -234,6 +249,8 @@ What this says, plainly: on this eval set the 7B either passes or fails for reas
 | Workflow code does no I/O (imports limited to Temporal, asyncio, hashlib, datetime) | `test_workflow_does_no_io` |
 | History holds only ciphertext (plus fixed-vocabulary search attributes) | `test_history_is_encrypted_and_replays_deterministically` |
 | Recorded histories replay; a nondeterministic change is caught | `tests/test_replay.py` |
+| SIGKILL of the worker process mid-generation: route completes on fresh workers, one receipt, bounded recovery | `test_sigkill_mid_generation_and_a_fresh_pool_finishes_the_route` |
+| An approval sent while no worker runs is not lost | `test_approval_sent_while_no_worker_runs_is_not_lost` |
 | Receipts idempotent; concurrent appends keep one chain | `tests/test_config_codec.py` |
 | Network classes: loopback/private/allowlist, DNS-checked, metadata IP refused | `tests/test_config_codec.py` |
 | MCP stdio end to end: classify, route, pending, out-of-band approval, `route_status`, report | `tests/test_mcp_stdio.py` (v1 had this as a manual check only) |
@@ -241,7 +258,7 @@ What this says, plainly: on this eval set the 7B either passes or fails for reas
 | Live 7B/14B quality and escalation rates | `scripts/live_escalation.py`, one 40-subtask run on an M5 (above); one machine, one model family |
 | A generation past its budget stops once and is not retried | `test_over_budget_generation_is_not_retried_or_escalated`, `test_ollama_executor_stops_at_its_budget` |
 
-153 Python tests and 5 Rust tests. Workflow tests run against a real Temporal dev server started by the test session (the CLI binary; no Docker). CI runs everything on Python 3.11–3.13, requires the Temporal tests to run (not skip), re-runs the suite on the Rust gate, and runs the demo as a smoke test.
+155 Python tests and 5 Rust tests. Workflow tests run against a real Temporal dev server started by the test session (the CLI binary; no Docker). CI runs everything on Python 3.11–3.13, requires the Temporal tests to run (not skip), re-runs the suite on the Rust gate, and runs the demo as a smoke test.
 
 ## The four MCP tools
 
