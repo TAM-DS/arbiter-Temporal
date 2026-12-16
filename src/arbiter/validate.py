@@ -104,6 +104,49 @@ def _shape(code: str) -> str:
     return ast.dump(tree, annotate_fields=False, include_attributes=False)
 
 
+def _describe(node: ast.stmt) -> str:
+    if isinstance(node, ast.ClassDef):
+        return f"class {node.name}"
+    if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+        return f"function {node.name}"
+    if isinstance(node, ast.Import | ast.ImportFrom):
+        mod = node.module if isinstance(node, ast.ImportFrom) else None
+        names = ", ".join(a.name for a in node.names)
+        return f"import {mod}.{names}" if mod else f"import {names}"
+    text = ast.unparse(node).splitlines()[0]
+    return f"statement `{text[:60]}`"
+
+
+def _shape_diff(code: str, payload: str) -> str:
+    """Say *what* a behavior-preserving edit changed, so a repair prompt can be specific.
+
+    Compares the normalized top-level statements of input and output: definitions by
+    name, everything else by content.
+    """
+    norm = _Normalize()
+    before = norm.visit(ast.parse(payload)).body
+    after = _Normalize().visit(ast.parse(code)).body
+
+    def key(n: ast.stmt) -> str:
+        name = getattr(n, "name", None)
+        return f"def:{name}" if name else ast.dump(n, annotate_fields=False)
+
+    def body(n: ast.stmt) -> str:
+        return ast.dump(n, annotate_fields=False, include_attributes=False)
+
+    b, a = {key(n): n for n in before}, {key(n): n for n in after}
+    parts = [f"adds {_describe(a[k])}" for k in a if k not in b]
+    parts += [f"removes {_describe(b[k])}" for k in b if k not in a]
+    parts += [
+        f"changes the code inside {_describe(a[k])}"
+        for k in a
+        if k in b and k.startswith("def:") and body(a[k]) != body(b[k])
+    ]
+    if not parts and [key(n) for n in after] != [key(n) for n in before]:
+        parts.append("reorders top-level statements")
+    return "; ".join(parts[:4]) + ("; ..." if len(parts) > 4 else "")
+
+
 def _defined_names(tree: ast.AST) -> set[str]:
     return {
         n.name
@@ -217,10 +260,12 @@ def validate(kind: str | None, text: str, payload: str = "") -> Validation:
 
         if kind in PRESERVING_KINDS and source_tree is not None:
             if _shape(code) != _shape(payload):
+                what = _shape_diff(code, payload)
                 return Validation(
                     False,
                     "behavior_preserved",
-                    "output changes the code beyond docstrings, comments and annotations",
+                    "output changes the code beyond docstrings, comments and annotations"
+                    + (f": {what}" if what else ""),
                     code,
                 )
             return Validation(True, "python_syntax+behavior_preserved", "unchanged logic", code)

@@ -138,3 +138,47 @@ def test_import_check_does_not_import_the_module(tmp_path, monkeypatch):
     out = "```python\nimport sideeffect_mod_xyz\n\n\n" + SRC2 + "```"
     assert validate("refactor", out, SRC2).ok
     assert not marker.exists()
+
+
+# --- v2: behavior_preserved says what changed (from live escalation run 1) -----------
+
+TOTAL = "def total(items):\n    return sum(i.price * i.qty for i in items)\n"
+
+
+def test_behavior_preserved_names_the_added_class():
+    # What both qwen2.5-coder 7B and 14B returned for t03 in live run 1.
+    out = (
+        "```python\nfrom typing import List\n\nclass Item:\n    def __init__(self, price: float,"
+        " qty: int):\n        self.price = price\n        self.qty = qty\n\n"
+        "def total(items: List[Item]) -> float:\n"
+        "    return sum(i.price * i.qty for i in items)\n```"
+    )
+    v = validate("type_hints", out, TOTAL)
+    assert not v.ok and v.detail.endswith(": adds class Item")
+
+
+def test_behavior_preserved_names_added_functions_and_imports():
+    src = "def notify():\n    send('x')\n"
+    out = (
+        "```python\nfrom collections import abc\n\ndef send(email: str) -> None:\n    pass\n\n"
+        "def notify() -> None:\n    send('x')\n```"
+    )
+    v = validate("type_hints", out, src)
+    assert "adds import collections.abc" in v.detail and "adds function send" in v.detail
+
+
+def test_behavior_preserved_names_changed_and_removed_code():
+    src = TOTAL + "\n\ndef discount(a, p):\n    return a * (1 - p / 100)\n"
+    out = "```python\ndef total(items):\n    return 0\n```"
+    v = validate("docstring", out, src)
+    assert "removes function discount" in v.detail
+    assert "changes the code inside function total" in v.detail
+
+
+def test_typing_imports_and_annotations_still_pass():
+    out = (
+        "```python\nfrom typing import Iterable, Any\n\n"
+        "def total(items: Iterable[Any]) -> float:\n"
+        "    return sum(i.price * i.qty for i in items)\n```"
+    )
+    assert validate("type_hints", out, TOTAL).ok
