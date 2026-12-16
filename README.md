@@ -23,7 +23,7 @@ python scripts/demo.py     # starts its own Temporal server; no Ollama needed; ~
 | Secrets on a remote-bound task | n/a (no remote tier) | Workflow **parks** on a Temporal Signal until a named reviewer approves, redacts or denies; fails closed on timeout |
 | Audit trail | Hash-chained ledger | Ledger **plus** Temporal history, linked by workflow ID; history encrypted client-side |
 | MCP tools | 3 | 4 (`route_status` added); still no tool can approve anything |
-| Tests | 80 Python + 5 Rust; MCP stdio run by hand | 147 Python + 5 Rust, incl. real-server workflow tests, golden-history replay and MCP stdio end-to-end |
+| Tests | 80 Python + 5 Rust; MCP stdio run by hand | 153 Python + 5 Rust, incl. real-server workflow tests, golden-history replay and MCP stdio end-to-end |
 
 ## Architecture
 
@@ -172,7 +172,7 @@ Scripted means the model replies are fixed so the run is deterministic and needs
 - **The codec key lives on the laptop** (`~/.arbiter/codec.key`, mode 0600). A real deployment would use a KMS and, to see payloads in the Temporal UI, a codec server behind SSO. Neither is built.
 - **Payloads travel inside workflow history**, so they're bounded by Temporal's ~2 MB per-payload limit. Passing a file reference instead (v1's top roadmap item) would fix both size and history volume.
 - **`enterprise-vpc` and `frontier-approved` are tested with scripted executors only.** The OpenAI-compatible streaming client is written against the documented SSE format but has not been run against vLLM or a gateway yet.
-- **Live escalation rates are unmeasured.** The tests prove the 7B -> 14B *mechanics*; how often a real 14B fixes what a real 7B broke is still an open question (see roadmap).
+- **The 14B repair step has not yet fixed a real failure.** In the live study it repaired 0 of 3 7B failures (below). The escalation *mechanics* are proven; its *value* on this eval set is not.
 
 ## Results carried from v1
 
@@ -194,6 +194,30 @@ New in v2, the routing plan over the same 40:
 
 v1's live-run findings (qwen2.5-coder:7b on a MacBook Air M5: ~2 s median, 23/28 local outputs passed, 5/5 rejections justified, and the honest net-of-handoff savings analysis) still apply to the local tier and are in the [v1 README](https://github.com/TAM-DS/arbiter-mcp#results). The Rust gate is unchanged from v1: linear-time regex (no ReDoS), ~14× faster than Python, parity-tested on 540 inputs.
 
+## Live escalation study (v2)
+
+[`scripts/live_escalation.py`](scripts/live_escalation.py) runs all 40 eval subtasks through the real workflow on a real Temporal dev server, with qwen2.5-coder:7b and :14b on Ollama, on a MacBook Air M5 (16 GB). Result: [`results/live_escalation_qwen2.5-coder_7b_14b_run3.json`](results/live_escalation_qwen2.5-coder_7b_14b_run3.json).
+
+| Measure | Result |
+| --- | --- |
+| Routed local / kept with host by policy | 28 / 12 |
+| Passed on the 7B first try | **23/28** (82%, same as v1's single-tier run) |
+| Output gate stopped a repeated secret or PII | 2 (AWS key, SSN), never retried |
+| 7B failed validation, escalated to 14B with the specific error | 3 |
+| Fixed by the 14B | **0/3** |
+| Median seconds per routed subtask | 4.2 |
+| Receipt chain verified after the run | yes |
+
+Why the 14B fixed none of them, read from the records:
+
+- **t03 "add type hints"**: both models add a `class Item` the code never had. The 14B was told exactly that (`adds class Item`) and did it again. The rejection is correct: the task was annotations only.
+- **t34 "add type hints"**: the 14B *did* fix the validation error, but its output repeated an email address from the payload, so the output gate stopped it. Correct.
+- **t32 "add docstrings to this file"**: the 7B reordered top-level statements; the 14B was still streaming after 405 s. It now stops once, non-retryably, as `GenerationOverBudget` and goes to the host.
+
+Two fixes came out of the live runs, both now in the code and tests: validation errors name *what* changed (`adds class Item`, `reorders top-level statements`) instead of a generic message, and a generation that runs past its time budget is a non-retryable `GenerationOverBudget` instead of a start-to-close timeout that Temporal would retry (run 2 stalled on exactly that). Full run history in [`docs/eval-log.md`](docs/eval-log.md).
+
+What this says, plainly: on this eval set the 7B either passes or fails for reasons a bigger local model shares. Escalating to 14B costs little (seconds, $0) and stays on the laptop, so it stays in the ladder, but its value is unproven here. Hand review also found issues static validation can't see: a unit test with a wrong expected value (t01) and a YAML conversion that echoes an unquoted password (t36, a known gate gap carried from v1).
+
 ## What is and is not tested
 
 | Claim | Evidence |
@@ -214,9 +238,10 @@ v1's live-run findings (qwen2.5-coder:7b on a MacBook Air M5: ~2 s median, 23/28
 | Network classes: loopback/private/allowlist, DNS-checked, metadata IP refused | `tests/test_config_codec.py` |
 | MCP stdio end to end: classify, route, pending, out-of-band approval, `route_status`, report | `tests/test_mcp_stdio.py` (v1 had this as a manual check only) |
 | Rust and Python gates identical | `tests/test_gate_parity.py`; CI reruns the whole suite on the Rust engine |
-| Live 7B/14B quality and escalation rates | `scripts/demo.py --live` runs it; **no measured results yet** |
+| Live 7B/14B quality and escalation rates | `scripts/live_escalation.py`, one 40-subtask run on an M5 (above); one machine, one model family |
+| A generation past its budget stops once and is not retried | `test_over_budget_generation_is_not_retried_or_escalated`, `test_ollama_executor_stops_at_its_budget` |
 
-147 Python tests and 5 Rust tests. Workflow tests run against a real Temporal dev server started by the test session (the CLI binary; no Docker). CI runs everything on Python 3.11–3.13, requires the Temporal tests to run (not skip), re-runs the suite on the Rust gate, and runs the demo as a smoke test.
+153 Python tests and 5 Rust tests. Workflow tests run against a real Temporal dev server started by the test session (the CLI binary; no Docker). CI runs everything on Python 3.11–3.13, requires the Temporal tests to run (not skip), re-runs the suite on the Rust gate, and runs the demo as a smoke test.
 
 ## The four MCP tools
 
@@ -229,7 +254,9 @@ v1's live-run findings (qwen2.5-coder:7b on a MacBook Air M5: ~2 s median, 23/28
 
 ## Roadmap
 
-- **Live escalation study.** Run the 40-subtask eval through 7B -> 14B on the M5 and report how often the repair prompt fixes the failure, at what latency.
+- **Make the second rung earn its place.** Try a different model family for the repair rung (not a bigger sibling), and task-specific guidance for annotation-only tasks; re-run the live study and keep the rung only if it repairs something.
+- **Route by payload size.** A whole-file docstring task (t32) is too big for a local model's budget; send it up the ladder (or to the host) before spending 7 minutes finding out.
+- **Semantic checks for generated tests** (t01's wrong expected value passes every static check).
 - **Payload by reference** (v1's top item): pass a file path or blob reference instead of the content; fixes the handoff cost and the history-size limit.
 - **Worker Versioning** (build IDs) so tier workers can roll out without draining queues.
 - **Codec server + KMS** so authorized reviewers can read payloads in the Temporal UI.

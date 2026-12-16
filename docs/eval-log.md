@@ -193,6 +193,60 @@ The last column is the safety property and it holds by construction (`plan_route
 approval whenever a restricted payload's ladder leaves loopback), so the number is a check
 of the code, not a finding.
 
-Not measured yet: live 7B -> 14B escalation rates on real models. The scripted workflow
-tests prove the escalation *mechanics*; how often a real 14B fixes what a real 7B broke is
-an open question (see the README roadmap).
+The scripted workflow tests prove the escalation *mechanics*. The live runs below measure
+how often a real 14B fixes what a real 7B broke.
+
+## v2 live run 1: 40 subtasks, qwen2.5-coder 7B -> 14B, MacBook Air M5 16 GB
+
+`scripts/live_escalation.py`, real Temporal dev server, real Ollama. 28 routed local, 12
+kept with host. 7B passed 23/28 (same as v1). 3 failed validation and escalated to the
+14B with the error appended; **the 14B fixed 0/3**. 2 outputs repeated a secret/PII (AWS
+key, SSN) and were stopped by the output gate without retry. Median 3.65 s per routed
+subtask; receipt chain verified. Result file kept on the test machine, not committed: it
+was superseded by run 3 after the change below.
+
+Diagnosis: every validation detail was the same generic string ("output changes the code
+beyond docstrings, comments and annotations"), so the repair prompt told the 14B *that*
+it failed, not *what* to fix.
+
+## v2 change 3: `behavior_preserved` names what changed
+
+`_shape_diff` compares the top-level shape of input and output and names the difference:
+`adds class Item`, `removes function f`, `changes function f`, `reorders top-level
+statements`. Validation still decides pass/fail exactly as before; only the detail (and
+so the repair hint) is more specific. Four tests in `tests/test_validate_checks.py`.
+
+## v2 live run 2: discarded (bug found)
+
+t32 ("add docstrings to this file") ran the 14B past its 420 s start-to-close timeout.
+Temporal treated the timeout as retryable and re-ran the generation, so the run stalled.
+Stopped by hand; no results kept.
+
+## v2 change 4: generation time budget, `GenerationOverBudget`
+
+The tier activity now stops streaming at start-to-close minus 15 s and raises the
+non-retryable `GenerationOverBudget`. The workflow sends it to the host ("too large for
+the local tiers") without retrying or climbing further. Tests:
+`test_over_budget_generation_is_not_retried_or_escalated`,
+`test_ollama_executor_stops_at_its_budget`. Golden-history replay still passes.
+
+## v2 live run 3: both changes in
+
+`results/live_escalation_qwen2.5-coder_7b_14b_run3.json`. Same distribution as run 1:
+7B 23/28, 14B fixed **0/3**, median 4.17 s per routed subtask, ledger verified. Per failure:
+
+- t03 "add type hints to this function": 7B `adds class Item`; 14B, told exactly that,
+  `adds class Item` again. Justified rejection both times.
+- t34 "add type hints": 7B `adds function send`; 14B fixed the validation error but its
+  output repeated an email from the payload, so the output gate stopped it. Correct.
+- t32 "add docstrings to this file": 7B `reorders top-level statements`; 14B
+  `still generating after 405s (3129 chunks streamed)`, stopped once, 422 s total, no
+  retries. The fix works.
+
+Hand review of passing outputs (things static validation cannot see): t01's generated
+test expects `== 40` where the right answer is 35; t36 echoes an unquoted YAML password
+(known gate gap from v1); t40 adds a harmless `AKIA_EXAMPLE_NOT_A_KEY = None` line.
+
+Conclusion: on this set, a bigger sibling model shares the 7B's failure modes. The rung
+stays (cheap, local, $0) but its value is unproven. Next: a different model family for
+the repair rung, and routing large whole-file tasks by payload size.

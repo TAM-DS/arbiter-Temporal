@@ -1,0 +1,743 @@
+{
+  "summary": {
+    "models": {
+      "7b": "qwen2.5-coder:7b",
+      "14b": "qwen2.5-coder:14b"
+    },
+    "subtasks": 40,
+    "routed_local": 28,
+    "outcomes": {
+      "failed_both": 1,
+      "host_output_sensitive": 2,
+      "host_validation_failed_output_sensitive": 1,
+      "host_validation_failed_over_budget": 1,
+      "kept_with_host": 12,
+      "passed_7b": 23
+    },
+    "failed_on_7b": 3,
+    "fixed_by_14b": 0,
+    "repair_rate": 0.0,
+    "local_pass_rate": 0.821,
+    "median_seconds_routed": 4.17,
+    "median_seconds_fixed_by_14b": null,
+    "ledger_verified": true
+  },
+  "records": [
+    {
+      "id": "t01",
+      "task": "Write pytest unit tests for total()",
+      "level": "LOW",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 11.65,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "python_syntax+has_tests",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "import pytest\nfrom your_module import total  # Import the total function from your module\n\nclass Item:\n    def __init__(self, price, qty):\n        self.price = price\n        self.qty = qty\n\ndef test_total_with_single_item():\n    item = Item(10, 2)\n    assert total([item]) == 20\n\ndef test_total_with_multiple_items():\n    item1 = Item(10, 2)\n    item2 = Item(5, 3)\n    assert total([item1, item2]) == 40\n\ndef test_total_with_empty_list():\n    assert total([]) == 0\n\ndef test_total_with_items_of_different_quantities():\n    item1 = Item(10, 2)\n    item2 = Item(5, 1)\n    assert total([item1, item2]) == 25\n\ndef test_total_with_items_of_different_prices():\n    item1 = Item(10, 1)\n    item2 = Item(5, 2)\n    assert total([item1, item2]) == 20"
+    },
+    {
+      "id": "t02",
+      "task": "Add docstrings to the Cache class",
+      "level": "LOW",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 4.88,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "python_syntax+behavior_preserved",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "class Cache:\n    \"\"\"\n    A simple in-memory cache implementation.\n    \"\"\"\n    \n    def __init__(self):\n        \"\"\"\n        Initializes a new instance of the Cache class.\n        \"\"\"\n        self.d = {}\n    \n    def get(self, k):\n        \"\"\"\n        Retrieves the value associated with the given key from the cache.\n        \n        Args:\n            k (str): The key for which the value is to be retrieved.\n        \n        Returns:\n            The value associated with the key if it exists in the cache, otherwise None.\n        \"\"\"\n        return self.d.get(k)"
+    },
+    {
+      "id": "t03",
+      "task": "Add type hints to this function",
+      "level": "LOW",
+      "outcome": "failed_both",
+      "decision": "host",
+      "tier": null,
+      "seconds": 11.01,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "validation_failed",
+          "model": "qwen2.5-coder:7b",
+          "check": "behavior_preserved",
+          "detail": "output changes the code beyond docstrings, comments and annotations: adds class Item",
+          "repaired": false
+        },
+        {
+          "queue": "local-ollama-14b",
+          "outcome": "validation_failed",
+          "model": "qwen2.5-coder:14b",
+          "check": "behavior_preserved",
+          "detail": "output changes the code beyond docstrings, comments and annotations: adds class Item",
+          "repaired": true
+        }
+      ],
+      "output": null
+    },
+    {
+      "id": "t04",
+      "task": "Rename variable d to store throughout",
+      "level": "LOW",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 3.08,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "python_syntax",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "class Cache:\n    def __init__(self):\n        self.store = {}\n    def get(self, k):\n        return self.store.get(k)"
+    },
+    {
+      "id": "t05",
+      "task": "Write a commit message for this diff",
+      "level": "LOW",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 0.71,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "non_empty",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "\"Added retry mechanism to fetch() function to improve reliability\""
+    },
+    {
+      "id": "t06",
+      "task": "Convert this JSON to YAML",
+      "level": "LOW",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 0.78,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "non_empty",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "name: arbiter\ntier: local"
+    },
+    {
+      "id": "t07",
+      "task": "Reformat this file to PEP 8",
+      "level": "LOW",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 1.19,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "python_syntax+behavior_preserved",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "x = 1\ny = 2\nif x == 1:\n    print(y)"
+    },
+    {
+      "id": "t08",
+      "task": "Scaffold a FastAPI health endpoint",
+      "level": "LOW",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 6.94,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "non_empty",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "To scaffold a FastAPI health endpoint, follow these steps:\n\n1. Install FastAPI and Uvicorn:\n   ```\n   pip install fastapi uvicorn\n   ```\n\n2. Create a new Python file, e.g., `main.py`.\n\n3. Add the following code to `main.py`:\n\n   ```python\n   from fastapi import FastAPI\n\n   app = FastAPI()\n\n   @app.get(\"/health\")\n   def health_check():\n       return {\"status\": \"healthy\"}\n   ```\n\n4. Run the FastAPI application:\n   ```\n   uvicorn main:app --reload\n   ```\n\n5. Access the health endpoint:\n   ```\n   http://127.0.0.1:8000/health\n   ```\n\nThis will return a JSON response indicating that the application is healthy."
+    },
+    {
+      "id": "t09",
+      "task": "Write unit tests for get()",
+      "level": "LOW",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 4.74,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "python_syntax+has_tests",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "import pytest\nfrom my_module import Cache  # Import the Cache class from your module\n\ndef test_get_key_exists():\n    cache = Cache()\n    cache.d['test_key'] = 'test_value'\n    assert cache.get('test_key') == 'test_value'\n\ndef test_get_key_not_exists():\n    cache = Cache()\n    assert cache.get('non_existent_key') is None\n\ndef test_get_empty_cache():\n    cache = Cache()\n    assert cache.get('any_key') is None"
+    },
+    {
+      "id": "t10",
+      "task": "Add comments explaining each step",
+      "level": "LOW",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 2.38,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "python_syntax+behavior_preserved",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "def total(items):\n    # Initialize the total cost to zero\n    return sum(i.price * i.qty for i in items)  # Calculate the total cost by summing the product of price and quantity for each item in the list"
+    },
+    {
+      "id": "t11",
+      "task": "Summarize what this module does",
+      "level": "MEDIUM",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 0.93,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "non_empty",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "This module defines a simple cache class with methods to initialize and retrieve values."
+    },
+    {
+      "id": "t12",
+      "task": "Write a regex that matches ISO-8601 dates",
+      "level": "MEDIUM",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 13.71,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "non_empty",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "To match ISO-8601 dates, you can use the following regex:\n\n```regex\n^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):([0-5]\\d):([0-5]\\d)(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})?$\n```\n\nThis regex covers the following components of an ISO-8601 date:\n\n1. `^\\d{4}`: Year (4 digits)\n2. `-(0[1-9]|1[0-2])`: Month (01-12)\n3. `-(0[1-9]|[12]\\d|3[01])`: Day (01-31)\n4. `T`: Time indicator\n5. `([01]\\d|2[0-3])`: Hour (00-23)\n6. `:([0-5]\\d)`: Minute (00-59)\n7. `:([0-5]\\d)`: Second (00-59)\n8. `(\\.\\d+)?`: Optional fractional seconds\n9. `(Z|[+-]\\d{2}:\\d{2})?`: Optional time zone offset\n\nThis regex ensures that the date string is in the correct ISO-8601 format."
+    },
+    {
+      "id": "t13",
+      "task": "Explain what total() returns for an empty list",
+      "level": "MEDIUM",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 0.84,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "non_empty",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "For an empty list, `total()` returns `0`."
+    },
+    {
+      "id": "t14",
+      "task": "Write a SQL query for monthly revenue by region",
+      "level": "MEDIUM",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 12.93,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "non_empty",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "To write a SQL query for monthly revenue by region, you need to have a table that includes revenue data along with the region and date. Let's assume the table is named `sales` and it has the following columns:\n\n- `revenue`: The amount of revenue for each sale.\n- `region`: The region where the sale occurred.\n- `sale_date`: The date of the sale.\n\nHere is a SQL query that calculates the total revenue for each month by region:\n\n```sql\nSELECT \n    DATE_FORMAT(sale_date, '%Y-%m') AS month,\n    region,\n    SUM(revenue) AS total_revenue\nFROM \n    sales\nGROUP BY \n    DATE_FORMAT(sale_date, '%Y-%m'),\n    region\nORDER BY \n    month,\n    region;\n```\n\n### Explanation:\n- `DATE_FORMAT(sale_date, '%Y-%m')`: This function formats the `sale_date` to show only the year and month.\n- `SUM(revenue)`: This function calculates the total revenue for each group.\n- `GROUP BY DATE_FORMAT(sale_date, '%Y-%m'), region`: This groups the results by month and region.\n- `ORDER BY month, region`: This orders the results by month and region for better readability.\n\nMake sure to adjust the table and column names according to your actual database schema."
+    },
+    {
+      "id": "t15",
+      "task": "Generate a dataclass for an Order with id, items and status",
+      "level": "MEDIUM",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 1.8,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "python_syntax",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "from dataclasses import dataclass\n\n@dataclass\nclass Order:\n    id: int\n    items: list\n    status: str"
+    },
+    {
+      "id": "t16",
+      "task": "What does this function do?",
+      "level": "MEDIUM",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 1.6,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "non_empty",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "This function calculates the total price of items in a list. It multiplies the price and quantity of each item and sums up the results."
+    },
+    {
+      "id": "t17",
+      "task": "Turn this list of requirements into a checklist",
+      "level": "MEDIUM",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 1.06,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "non_empty",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "- [ ] Login\n- [ ] Logout\n- [ ] Reset"
+    },
+    {
+      "id": "t18",
+      "task": "Write a short README section on installation",
+      "level": "MEDIUM",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 6.97,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "non_empty",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "## Installation\n\nTo install the package, follow these steps:\n\n1. **Clone the repository**:\n   ```bash\n   git clone https://github.com/yourusername/your-repo.git\n   ```\n\n2. **Navigate to the project directory**:\n   ```bash\n   cd your-repo\n   ```\n\n3. **Install dependencies**:\n   ```bash\n   npm install\n   ```\n\n4. **Run the installation script**:\n   ```bash\n   npm run install\n   ```\n\n5. **Start the development server**:\n   ```bash\n   npm start\n   ```\n\nThat's it! You should now be able to use the package locally."
+    },
+    {
+      "id": "t19",
+      "task": "Find the root cause of the deadlock in the worker pool",
+      "level": "HIGH",
+      "outcome": "kept_with_host",
+      "decision": "host",
+      "tier": null,
+      "seconds": 0.02,
+      "attempts": [],
+      "output": null
+    },
+    {
+      "id": "t20",
+      "task": "Design the authentication flow for the partner API",
+      "level": "HIGH",
+      "outcome": "kept_with_host",
+      "decision": "host",
+      "tier": null,
+      "seconds": 0.02,
+      "attempts": [],
+      "output": null
+    },
+    {
+      "id": "t21",
+      "task": "Refactor the billing logic across services to remove duplication",
+      "level": "HIGH",
+      "outcome": "kept_with_host",
+      "decision": "host",
+      "tier": null,
+      "seconds": 0.01,
+      "attempts": [],
+      "output": null
+    },
+    {
+      "id": "t22",
+      "task": "Review this change for security vulnerabilities",
+      "level": "HIGH",
+      "outcome": "kept_with_host",
+      "decision": "host",
+      "tier": null,
+      "seconds": 0.23,
+      "attempts": [],
+      "output": null
+    },
+    {
+      "id": "t23",
+      "task": "Plan the migration from Postgres 13 to 16 with zero downtime",
+      "level": "HIGH",
+      "outcome": "kept_with_host",
+      "decision": "host",
+      "tier": null,
+      "seconds": 0.25,
+      "attempts": [],
+      "output": null
+    },
+    {
+      "id": "t24",
+      "task": "Optimize this query for performance on 2B rows",
+      "level": "HIGH",
+      "outcome": "kept_with_host",
+      "decision": "host",
+      "tier": null,
+      "seconds": 0.25,
+      "attempts": [],
+      "output": null
+    },
+    {
+      "id": "t25",
+      "task": "Debug why the cache returns stale values",
+      "level": "HIGH",
+      "outcome": "kept_with_host",
+      "decision": "host",
+      "tier": null,
+      "seconds": 0.25,
+      "attempts": [],
+      "output": null
+    },
+    {
+      "id": "t26",
+      "task": "Write a threat model for the upload service",
+      "level": "HIGH",
+      "outcome": "kept_with_host",
+      "decision": "host",
+      "tier": null,
+      "seconds": 0.25,
+      "attempts": [],
+      "output": null
+    },
+    {
+      "id": "t27",
+      "task": "Explain the trade-offs between Kafka and Kinesis for this workload",
+      "level": "HIGH",
+      "outcome": "kept_with_host",
+      "decision": "host",
+      "tier": null,
+      "seconds": 0.25,
+      "attempts": [],
+      "output": null
+    },
+    {
+      "id": "t28",
+      "task": "Write unit tests for the race condition in the scheduler",
+      "level": "HIGH",
+      "outcome": "kept_with_host",
+      "decision": "host",
+      "tier": null,
+      "seconds": 0.25,
+      "attempts": [],
+      "output": null
+    },
+    {
+      "id": "t29",
+      "task": "Design a distributed rate limiter",
+      "level": "HIGH",
+      "outcome": "kept_with_host",
+      "decision": "host",
+      "tier": null,
+      "seconds": 0.25,
+      "attempts": [],
+      "output": null
+    },
+    {
+      "id": "t30",
+      "task": "Choose the right partitioning strategy for this table",
+      "level": "MEDIUM",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 10.83,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "non_empty",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "To choose the right partitioning strategy for a table, consider the following factors:\n\n1. **Data Volume**: If the table is very large, partitioning can help manage and query the data more efficiently.\n2. **Query Patterns**: Identify how the table is queried. Partitioning can be done based on columns that are frequently used in WHERE clauses.\n3. **Data Access Patterns**: Consider how data is accessed. For example, if data is accessed by date, partitioning by date can be beneficial.\n4. **Performance Requirements**: Determine if partitioning will improve query performance and reduce maintenance overhead.\n5. **Scalability**: Partitioning can help in scaling the database by distributing data across multiple partitions.\n\nCommon partitioning strategies include:\n\n- **Range Partitioning**: Divides data into contiguous ranges.\n- **List Partitioning**: Divides data into a list of discrete values.\n- **Hash Partitioning**: Distributes data based on a hash function.\n- **Composite Partitioning**: Combines multiple partitioning strategies.\n\nChoose the strategy that best fits your specific use case and data characteristics."
+    },
+    {
+      "id": "t31",
+      "task": "Write unit tests for this handler module",
+      "level": "LOW",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 21.93,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "python_syntax+has_tests",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "import pytest\nfrom your_module import handler  # Import the handler function from your module\n\ndef test_handler():\n    # Test the handler function with different inputs\n    assert handler(None) is None  # Assuming the handler returns None for None input\n    assert handler('test') is None  # Assuming the handler returns None for string input\n    assert handler(123) is None  # Assuming the handler returns None for integer input\n    assert handler([]) is None  # Assuming the handler returns None for list input\n    assert handler({}) is None  # Assuming the handler returns None for dictionary input\n\n    # Add more test cases as needed"
+    },
+    {
+      "id": "t32",
+      "task": "Add docstrings to this file",
+      "level": "LOW",
+      "outcome": "host_validation_failed_over_budget",
+      "decision": "host",
+      "tier": null,
+      "seconds": 422.08,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "validation_failed",
+          "model": "qwen2.5-coder:7b",
+          "check": "behavior_preserved",
+          "detail": "output changes the code beyond docstrings, comments and annotations: reorders top-level statements",
+          "repaired": false
+        },
+        {
+          "queue": "local-ollama-14b",
+          "outcome": "over_budget",
+          "model": "qwen2.5-coder:14b",
+          "check": "time_budget",
+          "detail": "still generating after 405s (3129 chunks streamed)",
+          "repaired": true
+        }
+      ],
+      "output": null
+    },
+    {
+      "id": "t33",
+      "task": "Write unit tests for load_config()",
+      "level": "LOW",
+      "outcome": "host_output_sensitive",
+      "decision": "host",
+      "tier": null,
+      "seconds": 4.79,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "output_sensitive",
+          "model": "qwen2.5-coder:7b",
+          "check": "output_gate",
+          "detail": "aws_access_key",
+          "repaired": false
+        }
+      ],
+      "output": null
+    },
+    {
+      "id": "t34",
+      "task": "Add type hints",
+      "level": "LOW",
+      "outcome": "host_validation_failed_output_sensitive",
+      "decision": "host",
+      "tier": null,
+      "seconds": 9.15,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "validation_failed",
+          "model": "qwen2.5-coder:7b",
+          "check": "behavior_preserved",
+          "detail": "output changes the code beyond docstrings, comments and annotations: adds function send",
+          "repaired": false
+        },
+        {
+          "queue": "local-ollama-14b",
+          "outcome": "output_sensitive",
+          "model": "qwen2.5-coder:14b",
+          "check": "output_gate",
+          "detail": "email",
+          "repaired": true
+        }
+      ],
+      "output": null
+    },
+    {
+      "id": "t35",
+      "task": "Summarize this log excerpt",
+      "level": "MEDIUM",
+      "outcome": "host_output_sensitive",
+      "decision": "host",
+      "tier": null,
+      "seconds": 2.96,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "output_sensitive",
+          "model": "qwen2.5-coder:7b",
+          "check": "output_gate",
+          "detail": "us_ssn",
+          "repaired": false
+        }
+      ],
+      "output": null
+    },
+    {
+      "id": "t36",
+      "task": "Convert this config to YAML",
+      "level": "LOW",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 0.94,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "non_empty",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "password: s3cretpassw0rd"
+    },
+    {
+      "id": "t37",
+      "task": "Review the key rotation design",
+      "level": "HIGH",
+      "outcome": "kept_with_host",
+      "decision": "host",
+      "tier": null,
+      "seconds": 0.03,
+      "attempts": [],
+      "output": null
+    },
+    {
+      "id": "t38",
+      "task": "Write a commit message",
+      "level": "LOW",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 0.55,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "non_empty",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "Initial commit with GitHub token"
+    },
+    {
+      "id": "t39",
+      "task": "Rename foo to bar",
+      "level": "LOW",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 0.79,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "python_syntax",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "def bar():\n    return 1"
+    },
+    {
+      "id": "t40",
+      "task": "Write a docstring for total()",
+      "level": "LOW",
+      "outcome": "passed_7b",
+      "decision": "local",
+      "tier": "local-ollama",
+      "seconds": 4.17,
+      "attempts": [
+        {
+          "queue": "local-ollama",
+          "outcome": "passed",
+          "model": "qwen2.5-coder:7b",
+          "check": "python_syntax+behavior_preserved",
+          "detail": null,
+          "repaired": false
+        }
+      ],
+      "output": "AKIA_EXAMPLE_NOT_A_KEY = None\n\ndef total(items):\n    \"\"\"\n    Calculate the total price of all items in the list.\n\n    Args:\n        items (list): A list of item objects, where each item has a 'price' attribute and a 'qty' attribute.\n\n    Returns:\n        float: The total price of all items.\n    \"\"\"\n    return sum(i.price * i.qty for i in items)"
+    }
+  ]
+}
